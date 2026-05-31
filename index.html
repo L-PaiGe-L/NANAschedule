@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>课程表</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <header class="header">
+            <h1>📚 我的课程表</h1>
+            <div class="header-controls">
+                <button class="btn btn-primary" onclick="openSettings()">⚙️ 设置</button>
+                <button class="btn btn-success" onclick="openAddCourse()">+ 添加课程</button>
+                <button class="btn btn-pdf" onclick="openFileImport()">📄 导入文件</button>
+                <button class="btn btn-calendar" onclick="exportCalendar()">📅 导出日历</button>
+                <button class="btn btn-warning" onclick="exportData()">📤 导出</button>
+                <button class="btn btn-info" onclick="importData()">📥 导入</button>
+            </div>
+        </header>
+
+        <!-- 周导航栏 -->
+        <div class="week-nav">
+            <button class="btn btn-sm btn-secondary" onclick="changeWeek(-1)" title="上一周">◀</button>
+            <div class="week-info">
+                <span class="week-label">第</span>
+                <span class="week-num" id="currentWeekDisplay">1</span>
+                <span class="week-label">周</span>
+                <span class="week-date-range" id="weekDateRange"></span>
+            </div>
+            <button class="btn btn-sm btn-secondary" onclick="changeWeek(1)" title="下一周">▶</button>
+            <button class="btn btn-sm btn-outline" onclick="goToCurrentWeek()" title="跳转到本周">📍 本周</button>
+            <div class="week-jump">
+                <input type="number" id="weekJumpInput" min="1" max="20" value="1" class="week-jump-input" title="输入周数回车跳转">
+                <span class="week-jump-hint">/ <span id="totalWeeksDisplay">20</span> 周</span>
+            </div>
+        </div>
+
+        <!-- 课程表格 -->
+        <div class="schedule-wrapper">
+            <table class="schedule-table" id="scheduleTable">
+                <thead>
+                    <tr id="tableHeader">
+                        <th class="time-col">节次/时间</th>
+                        <th>周一</th>
+                        <th>周二</th>
+                        <th>周三</th>
+                        <th>周四</th>
+                        <th>周五</th>
+                        <th class="weekend-col" id="saturdayHeader">周六</th>
+                        <th class="weekend-col" id="sundayHeader">周日</th>
+                    </tr>
+                </thead>
+                <tbody id="scheduleBody"></tbody>
+            </table>
+        </div>
+
+        <!-- 课程管理面板 -->
+        <div class="course-manager" id="courseManager">
+            <div class="course-manager-header">
+                <h2>📋 课程管理 <span class="course-count" id="courseManagerCount">0 门课程</span></h2>
+                <div class="course-manager-actions">
+                    <button class="btn btn-success btn-sm" onclick="openAddCourse()">+ 添加课程</button>
+                </div>
+            </div>
+            <div class="course-manager-list" id="courseManagerList">
+                <div class="course-manager-empty">暂无课程，点击上方"添加课程"或导入文件开始</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 设置弹窗 ==================== -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h2>⚙️ 课程设置</h2>
+                <button class="modal-close" onclick="closeModal('settingsModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-tabs">
+                    <button class="settings-tab active" onclick="switchSettingsTab('basic')">基础设置</button>
+                    <button class="settings-tab" onclick="switchSettingsTab('time')">课程时间表</button>
+                    <button class="settings-tab" onclick="switchSettingsTab('display')">显示设置</button>
+                </div>
+                <div class="settings-panel active" id="settingsBasic">
+                    <div class="form-group"><label>总周数：</label><input type="number" id="totalWeeks" min="1" max="30" value="20"></div>
+                    <div class="form-group"><label>第一周第一天（周一）日期：</label><input type="date" id="semesterStartDate" value=""></div>
+                    <div class="form-group"><label>每天节数：</label><input type="number" id="periodsPerDay" min="1" max="15" value="8"></div>
+                    <div class="form-group"><label>每节课时长（分钟）：</label><input type="number" id="periodDuration" min="10" max="120" value="45"></div>
+                    <div class="form-group"><label>课间休息（分钟）：</label><input type="number" id="breakDuration" min="1" max="60" value="5"></div>
+                    <div class="form-group"><label>大课间休息（分钟）：</label><input type="number" id="longBreakDuration" min="5" max="120" value="30"></div>
+                    <div class="form-group"><label>大课包含小节数：</label><input type="number" id="periodsPerBlock" min="1" max="10" value="2"></div>
+                    <div class="form-group"><label>第一节开始时间：</label><input type="time" id="firstPeriodStart" value="08:00"></div>
+                </div>
+                <div class="settings-panel" id="settingsTime">
+                    <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="useCustomTime" onchange="toggleCustomTime()"><span>使用自定义课程时间表（覆盖自动计算）</span></label></div>
+                    <div id="customTimeTable" style="display:none;"><p class="help-text">为每节课设置开始和结束时间（格式 HH:MM）</p><div id="customTimeList"></div></div>
+                </div>
+                <div class="settings-panel" id="settingsDisplay">
+                    <div class="form-group"><label>格子高度（px）：</label><input type="range" id="cellHeightSlider" min="40" max="120" value="60" oninput="updateCellHeightLabel()"><span class="range-value" id="cellHeightLabel">60px</span></div>
+                    <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="showSaturday" checked onchange="previewWeekend()"><span>显示周六</span></label></div>
+                    <div class="form-group"><label class="checkbox-label"><input type="checkbox" id="showSunday" checked onchange="previewWeekend()"><span>显示周日</span></label></div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="closeModal('settingsModal')">取消</button>
+                    <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 添加/编辑课程弹窗（多时间段） ==================== -->
+    <div class="modal-overlay" id="courseModal">
+        <div class="modal modal-xl">
+            <div class="modal-header">
+                <h2 id="courseModalTitle">+ 添加课程</h2>
+                <button class="modal-close" onclick="closeModal('courseModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editCourseId">
+                <!-- 课程基本信息 -->
+                <div class="section-title">📖 课程基本信息</div>
+                <div class="form-row">
+                    <div class="form-group form-group-half"><label>课程名称：</label><input type="text" id="courseName" placeholder="请输入课程名称"></div>
+                    <div class="form-group form-group-half"><label>授课老师：</label><input type="text" id="courseTeacher" placeholder="请输入授课老师"></div>
+                </div>
+                <div class="form-group">
+                    <label>颜色：</label>
+                    <div class="color-picker-wrapper">
+                        <input type="color" id="courseColor" value="#4A90D9">
+                        <span class="color-presets">
+                            <span class="color-preset" style="background:#5cb878" data-color="#5cb878" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#f5d650" data-color="#f5d650" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#6ecf8a" data-color="#6ecf8a" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#e8b830" data-color="#e8b830" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#a8e6c0" data-color="#a8e6c0" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#7ec8a0" data-color="#7ec8a0" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#f0c060" data-color="#f0c060" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#8dd4a0" data-color="#8dd4a0" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#e07060" data-color="#e07060" onclick="pickColor(this)"></span>
+                            <span class="color-preset" style="background:#c8e898" data-color="#c8e898" onclick="pickColor(this)"></span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 时间段列表 -->
+                <div class="section-title">🕐 上课时间段 <button class="btn btn-sm btn-success" onclick="addTimeSlot()" style="margin-left:8px;">+ 添加时间段</button></div>
+                <div id="timeSlotsContainer">
+                    <!-- 动态生成时间段行 -->
+                </div>
+                <p class="help-text">每门课程可以添加多个时间段（不同星期、节次、周次、教室）</p>
+
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="closeModal('courseModal')">取消</button>
+                    <button class="btn btn-primary" onclick="saveCourse()">保存课程</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 课程详情弹窗 ==================== -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h2>📋 课程详情</h2>
+                <button class="modal-close" onclick="closeModal('detailModal')">&times;</button>
+            </div>
+            <div class="modal-body" id="detailContent"></div>
+            <div class="modal-actions">
+                <button class="btn btn-danger" id="detailDeleteBtn" onclick="deleteCourseFromDetail()">删除课程</button>
+                <button class="btn btn-primary" id="detailEditBtn" onclick="editCourseFromDetail()">编辑课程</button>
+                <button class="btn btn-secondary" onclick="closeModal('detailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 文件导入弹窗 ==================== -->
+    <div class="modal-overlay" id="fileImportModal">
+        <div class="modal modal-xl">
+            <div class="modal-header">
+                <h2>📄 导入课程表</h2>
+                <button class="modal-close" onclick="closeModal('fileImportModal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="file-import-step" id="fileStep1">
+                    <p class="help-text">上传 Excel (.xlsx/.xls) 或 TXT (.txt) 文件，或直接粘贴课程表文字内容，系统将自动识别并分配课程。</p>
+                    <div class="form-group">
+                        <label>上传文件：</label>
+                        <input type="file" id="fileImportInput" accept=".xlsx,.xls,.txt" onchange="handleImportFile(this)">
+                    </div>
+                    <div class="file-divider"><span>或者</span></div>
+                    <div class="form-group">
+                        <label>粘贴课程表文字内容：</label>
+                        <textarea id="fileTextInput" rows="12" placeholder="将课程表文字内容粘贴到这里...
+支持格式1（单行）：课程名 教师 星期 X-Y节 教室 X-Y周
+支持格式2（多行块）：
+上午3-4节
+课程名
+教室号
+X-Y周
+教师名"></textarea>
+                    </div>
+                    <div class="modal-actions">
+                        <button class="btn btn-secondary" onclick="closeModal('fileImportModal')">取消</button>
+                        <button class="btn btn-primary" onclick="parseAndImportText()">🔍 解析并预览</button>
+                    </div>
+                </div>
+                <div class="file-import-step" id="fileStep2" style="display:none;">
+                    <div class="section-title">📋 识别结果预览（共 <span id="parsedCount">0</span> 门课程，<span id="parsedSlotCount">0</span> 个时间段）</div>
+                    <div id="parsedPreview" class="parsed-preview"></div>
+                    <div class="modal-actions">
+                        <button class="btn btn-secondary" onclick="backToFileStep1()">← 返回修改</button>
+                        <button class="btn btn-danger" onclick="clearAllAndImport()" style="margin-right:auto;">覆盖导入（清空现有课程）</button>
+                        <button class="btn btn-primary" onclick="mergeAndImport()">合并导入（追加到现有课程）</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div class="toast" id="toast"></div>
+
+    <!-- SheetJS (xlsx) 库 -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
